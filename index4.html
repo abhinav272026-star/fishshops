@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<title>CKS Fish Shop</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<style>
+body{
+font-family:Arial;
+margin:0;
+background:#e6f7ff;
+text-align:center;
+transition:0.3s;
+}
+
+/* DARK MODE */
+.dark{
+background:#121212;
+color:white;
+}
+
+header{
+background:#0099cc;
+color:white;
+padding:15px;
+}
+
+button{
+padding:6px 10px;
+margin:3px;
+border:none;
+border-radius:6px;
+background:#0099cc;
+color:white;
+cursor:pointer;
+}
+
+.products{
+display:flex;
+flex-wrap:wrap;
+justify-content:center;
+gap:15px;
+padding:20px;
+}
+
+.card{
+background:white;
+width:200px;
+padding:10px;
+border-radius:10px;
+box-shadow:0 0 6px gray;
+}
+
+.dark .card{
+background:#1e1e1e;
+}
+
+.card img{
+width:100%;
+height:130px;
+object-fit:cover;
+border-radius:8px;
+}
+
+.cart{
+background:white;
+width:340px;
+margin:auto;
+padding:10px;
+border-radius:10px;
+box-shadow:0 0 6px gray;
+}
+
+.dark .cart{
+background:#1e1e1e;
+}
+
+.admin{
+display:none;
+background:#fff3cd;
+padding:15px;
+margin:10px;
+border-radius:10px;
+}
+
+input,select{
+padding:5px;
+margin:3px;
+}
+
+.youtube{
+background:red;
+padding:6px;
+color:white;
+text-decoration:none;
+border-radius:5px;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+<h2 id="title">🐟 Challenge King Star CKS Fish Shop</h2>
+
+<a class="youtube" href="https://www.youtube.com/channel/UCav1-i3ULPfyTo45nk7W-3w" target="_blank">
+Subscribe Channel
+</a>
+<br><br>
+
+<button onclick="toggleLang()">🌐 Tamil/English</button>
+<button onclick="toggleDark()">🌙 Dark Mode</button>
+<button onclick="showLogin()">🔐 Admin</button>
+</header>
+
+<!-- ADMIN LOGIN -->
+<div id="loginBox" style="display:none;">
+<input id="user" placeholder="username">
+<input id="pass" type="password" placeholder="password">
+<button onclick="login()">Login</button>
+</div>
+
+<!-- ADMIN PANEL -->
+<div class="admin" id="adminPanel">
+<h3>Admin Panel</h3>
+
+<input id="name" placeholder="Fish name">
+<input id="price" placeholder="Price">
+<input id="stock" placeholder="Stock">
+<input type="file" id="img">
+<button onclick="addProduct()">Add</button>
+</div>
+
+<!-- PRODUCTS -->
+<div class="products" id="products"></div>
+
+<!-- CART -->
+<div class="cart">
+
+<h3 id="cartText">Cart</h3>
+
+<ul id="items"></ul>
+Total ₹ <span id="total">0</span><br><br>
+
+<input id="phone" placeholder="Your phone number"><br>
+
+<select id="time">
+<option>Morning</option>
+<option>Afternoon</option>
+<option>Evening</option>
+</select><br><br>
+
+<button onclick="pdf()">Bill PDF</button>
+<button onclick="whatsapp()">WhatsApp Order</button>
+
+<br><br>
+
+<!-- UPI QR -->
+<h4>UPI Payment</h4>
+<img src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=upi://pay?pa=8667541412@upi" width="150">
+
+<br><br>
+
+<!-- MAP -->
+<iframe
+width="100%"
+height="150"
+style="border:0"
+loading="lazy"
+src="https://maps.google.com/maps?q=fish%20market&t=&z=13&ie=UTF8&iwloc=&output=embed">
+</iframe>
+
+</div>
+
+
+<script>
+
+let products = JSON.parse(localStorage.getItem("products")) || [
+{name:"Seer Fish",price:500,stock:10,img:"https://images.unsplash.com/photo-1604908177522-4329c0f3e08b"},
+{name:"Prawns",price:450,stock:8,img:"https://images.unsplash.com/photo-1504674900247-0877df9cc836"},
+{name:"Crab",price:600,stock:5,img:"https://images.unsplash.com/photo-1612872087720-bb876e2e67d1"}
+];
+
+let cart={};
+let total=0;
+let tamil=false;
+
+/* RENDER */
+function render(){
+let div=document.getElementById("products");
+div.innerHTML="";
+
+products.forEach((p,i)=>{
+
+let stockText = p.stock>0 ? "Stock: "+p.stock : "Out of Stock";
+
+div.innerHTML+=`
+<div class="card">
+<img src="${p.img}">
+<h4>${p.name}</h4>
+₹${p.price}<br>
+${stockText}<br>
+
+<button onclick="add(${i})">+</button>
+<button onclick="removeItem(${i})">-</button>
+<button onclick="edit(${i})">✏</button>
+<button onclick="del(${i})">❌</button>
+</div>
+`;
+});
+}
+render();
+
+/* CART */
+function add(i){
+if(products[i].stock<=0) return alert("Out of stock");
+
+products[i].stock--;
+
+let n=products[i].name;
+let p=products[i].price;
+
+if(!cart[n]) cart[n]={qty:0,price:p};
+cart[n].qty++;
+
+update();
+render();
+}
+
+function removeItem(i){
+let n=products[i].name;
+if(cart[n]){
+cart[n].qty--;
+products[i].stock++;
+if(cart[n].qty<=0) delete cart[n];
+update();
+render();
+}
+}
+
+function update(){
+let ul=document.getElementById("items");
+ul.innerHTML="";
+total=0;
+
+for(let k in cart){
+ul.innerHTML+=`<li>${k} x ${cart[k].qty}</li>`;
+total+=cart[k].qty*cart[k].price;
+}
+
+document.getElementById("total").innerText=total;
+}
+
+/* ADMIN */
+function showLogin(){
+document.getElementById("loginBox").style.display="block";
+}
+
+function login(){
+if(user.value==="cks" && pass.value==="1234"){
+adminPanel.style.display="block";
+loginBox.style.display="none";
+}
+}
+
+function addProduct(){
+let reader=new FileReader();
+reader.onload=()=>{
+products.push({
+name:name.value,
+price:price.value,
+stock:stock.value,
+img:reader.result
+});
+save();
+}
+reader.readAsDataURL(img.files[0]);
+}
+
+function edit(i){
+let np=prompt("Price",products[i].price);
+let ns=prompt("Stock",products[i].stock);
+if(np) products[i].price=np;
+if(ns) products[i].stock=ns;
+save();
+}
+
+function del(i){
+products.splice(i,1);
+save();
+}
+
+function save(){
+localStorage.setItem("products",JSON.stringify(products));
+render();
+}
+
+/* PDF */
+function pdf(){
+const { jsPDF } = window.jspdf;
+let doc=new jsPDF();
+
+let y=20;
+doc.text("CKS Fish Shop Bill",20,y);
+
+for(let k in cart){
+y+=10;
+doc.text(k+" x "+cart[k].qty,20,y);
+}
+y+=10;
+doc.text("Total ₹"+total,20,y);
+
+doc.save("bill.pdf");
+}
+
+/* WHATSAPP */
+function whatsapp(){
+let ph=document.getElementById("phone").value;
+
+let msg="Order:%0A";
+for(let k in cart){
+msg+=k+" x "+cart[k].qty+"%0A";
+}
+msg+="Total ₹"+total+"%0A";
+msg+="Customer:"+ph+"%0A";
+msg+="Time:"+time.value;
+
+window.open("https://wa.me/918667541412?text="+msg);
+}
+
+/* DARK MODE */
+function toggleDark(){
+document.body.classList.toggle("dark");
+}
+
+/* LANGUAGE */
+function toggleLang(){
+tamil=!tamil;
+
+if(tamil){
+title.innerText="🐟 சாலஞ்ச் கிங் ஸ்டார் மீன் கடை";
+cartText.innerText="கார்ட்";
+}else{
+title.innerText="🐟 Challenge King Star CKS Fish Shop";
+cartText.innerText="Cart";
+}
+}
+</script>
+
+</body>
+</html>
